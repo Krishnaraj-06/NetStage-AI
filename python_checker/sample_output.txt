@@ -1,0 +1,258 @@
+NetSage AI — Python Rule Checker
+Sample Output File
+==========================================
+This file shows example output from checker.py across several different
+fault scenarios. Use this as a reference during demos and viva.
+
+==========================================
+SCENARIO A — NET001: Gateway Mismatch
+==========================================
+Running demo case: NET001 — Gateway Mismatch
+
+============================================================
+  NetSage AI — Python Rule Checker
+============================================================
+
+------------------------------------------------------------
+  CHECK 1: Duplicate IP Addresses
+------------------------------------------------------------
+[PASS]   No duplicate IP addresses detected.
+
+------------------------------------------------------------
+  CHECK 2: Subnet Mask Consistency
+------------------------------------------------------------
+[PASS]   Subnet mask correct on PC1: 255.255.255.0
+[PASS]   Subnet mask correct on PC2: 255.255.255.0
+
+------------------------------------------------------------
+  CHECK 3: Gateway Mismatch
+------------------------------------------------------------
+[ERROR]  Gateway mismatch on PC1.
+  Host IP:            192.168.10.10
+  Subnet:             192.168.10.0/24
+  Configured gateway: 192.168.20.1
+  Problem:            192.168.20.1 is NOT within 192.168.10.0/24.
+  Expected:           Gateway must be a valid host address inside 192.168.10.0/24.
+  Impact:             Host cannot reach any off-subnet destination.
+[PASS]   Gateway valid on PC2: 192.168.10.1 is within 192.168.10.0/24.
+
+------------------------------------------------------------
+  CHECK 4: Interface Status
+------------------------------------------------------------
+[PASS]   R1 FastEthernet0/0.10: up / up — OK.
+[PASS]   R1 FastEthernet0/0.20: up / up — OK.
+
+------------------------------------------------------------
+  CHECK 5: Missing VLANs
+------------------------------------------------------------
+[PASS]   VLAN 10 exists in VLAN database on SW1.
+[PASS]   VLAN 20 exists in VLAN database on SW1.
+[PASS]   VLAN 30 exists in VLAN database on SW1.
+
+------------------------------------------------------------
+  CHECK 6: Missing Routes
+------------------------------------------------------------
+[PASS]   Route to 10.0.0.0/24 found in R1 routing table.
+[PASS]   Route to 192.168.10.0/24 found in R1 routing table.
+
+============================================================
+  SUMMARY
+============================================================
+  PASS     : 11
+  WARNINGS : 0
+  ERRORS   : 1
+  TOTAL    : 12
+
+  1 error(s) found. Review before applying any fix.
+============================================================
+
+Checker finding:  ERROR — Gateway mismatch on PC1
+AI diagnosis:     Incorrect default gateway configured on PC1 (confidence 0.95)
+Human decision:   Accepted
+Outcome:          Checker and AI agree. Fix: set PC1 gateway to 192.168.10.1
+
+
+==========================================
+SCENARIO B — NET019: Interface Shutdown + Missing VLAN
+(Multiple simultaneous faults — illustrates combined output)
+==========================================
+
+============================================================
+  NetSage AI — Python Rule Checker
+============================================================
+
+------------------------------------------------------------
+  CHECK 1: Duplicate IP Addresses
+------------------------------------------------------------
+[PASS]   No duplicate IP addresses detected.
+
+------------------------------------------------------------
+  CHECK 2: Subnet Mask Consistency
+------------------------------------------------------------
+[PASS]   Subnet mask correct on PC1: 255.255.255.0
+
+------------------------------------------------------------
+  CHECK 3: Gateway Mismatch
+------------------------------------------------------------
+[PASS]   Gateway valid on PC1: 172.16.10.1 is within 172.16.10.0/24.
+
+------------------------------------------------------------
+  CHECK 4: Interface Status
+------------------------------------------------------------
+[ERROR]  Interface is administratively down.
+  Device:    R1
+  Interface: FastEthernet0/0
+  Status:    administratively down / down
+  Fix:       R1(config-if)# no shutdown
+
+------------------------------------------------------------
+  CHECK 5: Missing VLANs
+------------------------------------------------------------
+[PASS]   VLAN 10 exists in VLAN database on SW1.
+[ERROR]  VLAN missing from VLAN database on SW1.
+  VLAN ID:  30
+  Problem:  VLAN 30 is assigned to a port but does not exist.
+  Fix:      SW1(config)# vlan 30
+            SW1(config-vlan)# name VLAN30
+
+------------------------------------------------------------
+  CHECK 6: Missing Routes
+------------------------------------------------------------
+[PASS]   Route to 172.16.10.0/24 found in R1 routing table.
+
+============================================================
+  SUMMARY
+============================================================
+  PASS     : 5
+  WARNINGS : 0
+  ERRORS   : 2
+  TOTAL    : 7
+
+  2 error(s) found. Review before applying any fix.
+============================================================
+
+Checker finding:  ERROR — Interface Fa0/0 administratively down
+                  ERROR — VLAN 30 missing from database
+AI diagnosis:     Parent interface shutdown causing all VLAN routing to fail (confidence 0.87)
+Human decision:   Edited — reviewer added note that VLAN 30 also needs to be created
+Outcome:          Checker caught the VLAN fault that the AI did not explicitly flag.
+                  Demonstrates the value of running both checks independently.
+
+
+==========================================
+SCENARIO C — NET016: Missing Static Route
+==========================================
+
+============================================================
+  NetSage AI — Python Rule Checker
+============================================================
+
+------------------------------------------------------------
+  CHECK 1: Duplicate IP Addresses
+------------------------------------------------------------
+[PASS]   No duplicate IP addresses detected.
+
+------------------------------------------------------------
+  CHECK 2: Subnet Mask Consistency
+------------------------------------------------------------
+[PASS]   Subnet mask correct on PC1: 255.255.255.0
+[PASS]   Subnet mask correct on Server1: 255.255.255.0
+
+------------------------------------------------------------
+  CHECK 3: Gateway Mismatch
+------------------------------------------------------------
+[PASS]   Gateway valid on PC1: 192.168.10.1 is within 192.168.10.0/24.
+
+------------------------------------------------------------
+  CHECK 4: Interface Status
+------------------------------------------------------------
+[PASS]   R1 FastEthernet0/0.10: up / up — OK.
+[PASS]   R1 Serial0/0: up / up — OK.
+
+------------------------------------------------------------
+  CHECK 5: Missing VLANs
+------------------------------------------------------------
+[PASS]   VLAN 10 exists in VLAN database on SW1.
+
+------------------------------------------------------------
+  CHECK 6: Missing Routes
+------------------------------------------------------------
+[PASS]   Route to 192.168.10.0/24 found in R1 routing table.
+[ERROR]  No route to destination network on R1.
+  Destination: 192.168.50.0/24
+  Problem:     R1 has no matching route — packets will be dropped.
+  Fix:         Add a static route: ip route 192.168.50.0 255.255.255.0 <next-hop-ip>
+               Or ensure the routing protocol advertises this network.
+
+============================================================
+  SUMMARY
+============================================================
+  PASS     : 7
+  WARNINGS : 0
+  ERRORS   : 1
+  TOTAL    : 8
+
+  1 error(s) found. Review before applying any fix.
+============================================================
+
+Checker finding:  ERROR — No route to 192.168.50.0/24 on R1
+AI diagnosis:     Missing static route to remote network on R1 (confidence 0.91)
+Human decision:   Accepted
+Outcome:          Checker and AI agree. Fix: ip route 192.168.50.0 255.255.255.0 10.1.1.2
+
+
+==========================================
+SCENARIO D — All Checks Pass (Healthy Network)
+==========================================
+
+============================================================
+  NetSage AI — Python Rule Checker
+============================================================
+
+------------------------------------------------------------
+  CHECK 1: Duplicate IP Addresses
+------------------------------------------------------------
+[PASS]   No duplicate IP addresses detected.
+
+------------------------------------------------------------
+  CHECK 2: Subnet Mask Consistency
+------------------------------------------------------------
+[PASS]   Subnet mask correct on PC1: 255.255.255.0
+[PASS]   Subnet mask correct on PC2: 255.255.255.0
+[PASS]   Subnet mask correct on Server1: 255.255.255.0
+
+------------------------------------------------------------
+  CHECK 3: Gateway Mismatch
+------------------------------------------------------------
+[PASS]   Gateway valid on PC1: 192.168.10.1 is within 192.168.10.0/24.
+[PASS]   Gateway valid on PC2: 192.168.10.1 is within 192.168.10.0/24.
+
+------------------------------------------------------------
+  CHECK 4: Interface Status
+------------------------------------------------------------
+[PASS]   R1 FastEthernet0/0: up / up — OK.
+[PASS]   R1 FastEthernet0/1: up / up — OK.
+[PASS]   SW1 GigabitEthernet0/1: up / up — OK.
+
+------------------------------------------------------------
+  CHECK 5: Missing VLANs
+------------------------------------------------------------
+[PASS]   VLAN 10 exists in VLAN database on SW1.
+[PASS]   VLAN 20 exists in VLAN database on SW1.
+
+------------------------------------------------------------
+  CHECK 6: Missing Routes
+------------------------------------------------------------
+[PASS]   Route to 192.168.10.0/24 found in R1 routing table.
+[PASS]   Route to 10.0.0.0/24 found in R1 routing table.
+
+============================================================
+  SUMMARY
+============================================================
+  PASS     : 13
+  WARNINGS : 0
+  ERRORS   : 0
+  TOTAL    : 13
+
+  All checks passed. No configuration faults detected.
+============================================================

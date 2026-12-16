@@ -1,0 +1,30 @@
+{
+  "_meta": {
+    "case_id": "NET002",
+    "category": "Gateway / Routing",
+    "severity": "Medium",
+    "submitted_at": "Phase 2 demo",
+    "model_note": "Diagnosis produced using ai/diagnose_prompt.md system prompt. Host is PC1 (VLAN 20) in actual PT topology — see topology note in dataset/cases.csv.",
+    "human_decision": "Accepted",
+    "ai_was_correct": true
+  },
+  "root_cause": "Missing static route to 10.0.0.0/24 on R1 — R1 has no forwarding path to the server network",
+  "confidence": 0.95,
+  "confidence_level": "Confirmed",
+  "evidence": [
+    "PC1 ping to gateway 192.168.20.1 succeeds — local Layer 2 and Layer 3 are functional",
+    "PC1 ping to 10.0.0.10 returns: Reply from 192.168.20.1: Destination host unreachable",
+    "ICMP unreachable is sourced from R1 (192.168.20.1) — R1 received the packet but cannot forward it",
+    "tracert to 10.0.0.10 shows hop 1 = 192.168.20.1 then * * * — packet never reaches R2 or Server1",
+    "R1 show ip route 10.0.0.0 returns: % Network not in table — no static or dynamic route exists",
+    "R1 show ip interface brief: all interfaces (Fa0/0.10, Fa0/0.20, Fa0/0.30, Serial0/3/0) are up/up — no physical fault"
+  ],
+  "osi_layer": "Layer 3 — Network",
+  "next_command": "show ip route on R1 to view the full routing table and confirm no default route covers 10.0.0.0/24",
+  "fix_steps": [
+    "R1(config)# ip route 10.0.0.0 255.255.255.0 10.1.1.2",
+    "Verify route installed: R1# show ip route 10.0.0.0",
+    "Verify end-to-end: ping 10.0.0.10 from PC1",
+    "Optional: verify return path exists on R2 — R2# show ip route 192.168.20.0"
+  ]
+}

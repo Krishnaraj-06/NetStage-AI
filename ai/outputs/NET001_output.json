@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "case_id": "NET001",
+    "category": "Gateway",
+    "severity": "High",
+    "submitted_at": "Phase 1 demo",
+    "model_note": "Diagnosis produced using ai/diagnose_prompt.md system prompt",
+    "human_decision": "Accepted",
+    "ai_was_correct": true
+  },
+  "root_cause": "Incorrect default gateway configured on PC1",
+  "confidence": 0.95,
+  "confidence_level": "Confirmed",
+  "evidence": [
+    "PC1 IP is 192.168.10.10/24 — belongs to subnet 192.168.10.0/24",
+    "PC1 default gateway is configured as 192.168.20.1",
+    "192.168.20.1 does not belong to subnet 192.168.10.0/24 — cannot be reached via ARP",
+    "Ping to 192.168.10.1 (correct gateway) fails with 100% packet loss",
+    "Ping to 192.168.10.11 (same-subnet host) succeeds — confirms Layer 1 and Layer 2 are functional",
+    "PC2 on VLAN 20 with correct gateway 192.168.20.1 is working — confirms R1 and trunk are functional"
+  ],
+  "osi_layer": "Layer 3 — Network",
+  "next_command": "ping 192.168.10.1 from PC1 after correcting the gateway to verify local reachability",
+  "fix_steps": [
+    "On PC1: change default gateway from 192.168.20.1 to 192.168.10.1",
+    "Verify local gateway reachability: ping 192.168.10.1 from PC1",
+    "Verify end-to-end connectivity: ping 10.0.0.10 (Server1) from PC1"
+  ]
+}

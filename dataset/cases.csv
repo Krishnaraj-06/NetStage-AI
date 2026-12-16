@@ -1,0 +1,189 @@
+case_id,category,severity,symptom,topology,device_context,show_output,expected_fault,osi_layer,concept,expected_next_command,expected_fix
+NET001,Gateway,High,PC1 cannot reach any remote host. It receives an IP via DHCP but pinging the gateway 192.168.10.1 fails.,"PC1 on VLAN 10 connected to SW1. R1 subinterface Fa0/0.10 = 192.168.10.1/24. SW1 trunk to R1.",PC1 – VLAN 10 host,"PC1> ipconfig
+IP Address:      192.168.10.10
+Subnet Mask:     255.255.255.0
+Default Gateway: 192.168.20.1",Incorrect default gateway configured on PC1,Layer 3 – Network,Default gateway,ping 192.168.10.1 after correcting gateway,"Set PC1 gateway to 192.168.10.1; verify ping to gateway then to server"
+NET002,Gateway,Medium,PC1 (VLAN 20 host) can ping its gateway 192.168.20.1 but cannot reach Server1 at 10.0.0.10. Ping returns Destination host unreachable from 192.168.20.1. Traceroute stops at R1 with repeated timeouts.,"PC1 on VLAN 20 (192.168.20.x/24 gw 192.168.20.1) connected to SW1. R1 subinterface Fa0/0.20 = 192.168.20.1/24. R1-R2 serial link 10.1.1.0/30 (R1=10.1.1.1 on Serial0/3/0). Server1 at 10.0.0.10/24 behind R2. [NOTE: dataset originally labelled this host PC2 – actual PT topology uses PC1 as the VLAN 20 host; network logic unchanged.]",R1,"R1# show ip interface brief
+Interface            IP-Address      OK? Method Status   Protocol
+FastEthernet0/0.10   192.168.10.1    YES manual up       up
+FastEthernet0/0.20   192.168.20.1    YES manual up       up
+FastEthernet0/0.30   172.16.30.1     YES manual up       up
+Serial0/3/0          10.1.1.1        YES manual up       up
+
+R1# show ip route 10.0.0.0
+% Network not in table",Missing static route to Server1 network (10.0.0.0/24) on R1,Layer 3 – Network,Static routing,show ip route 10.0.0.0 on R1,"R1(config)# ip route 10.0.0.0 255.255.255.0 10.1.1.2; verify with ping 10.0.0.10 from PC1"
+NET003,Gateway,Medium,All PCs in VLAN 10 can reach each other but none can reach internet. ISP gateway is 203.0.113.1.,"R1 connects LAN (192.168.10.0/24) to ISP. ISP gateway should be 203.0.113.1 on R1 Fa0/1.",R1,"R1# show ip route
+C    192.168.10.0/24 is directly connected, Fa0/0
+S    0.0.0.0/0 [1/0] via 203.0.113.2",Default route pointing to wrong next-hop (203.0.113.2 instead of .1),Layer 3 – Network,Default route,ping 203.0.113.1 from R1,"R1(config)# no ip route 0.0.0.0 0.0.0.0 203.0.113.2; ip route 0.0.0.0 0.0.0.0 203.0.113.1"
+NET004,Gateway,Low,Laptop1 on VLAN 30 receives correct IP via DHCP but cannot ping its gateway 172.16.30.1. Other VLAN 30 hosts work.,"Laptop1 is wireless. AP1 associated to SW1 VLAN 30. R1 subinterface for VLAN 30 = 172.16.30.1/24.",Laptop1,"Laptop1> ipconfig
+IP:      172.16.30.55
+Mask:    255.255.255.0
+Gateway: 172.16.30.0",Gateway configured as network address instead of router interface IP,Layer 3 – Network,Default gateway,"ping 172.16.30.1 after correction","Set Laptop1 gateway to 172.16.30.1 (not .0); verify ping"
+NET005,VLAN,High,PC3 on VLAN 20 cannot communicate with PC4 on VLAN 20 even though both are on SW1.,"PC3 on SW1 Fa0/3; PC4 on SW1 Fa0/4. Both should be VLAN 20.",SW1,"SW1# show vlan brief
+VLAN Name      Status    Ports
+1    default   active    Fa0/1, Fa0/2, Fa0/3, Fa0/4
+20   VLAN20    active    (none)",PC3 and PC4 ports are in VLAN 1 instead of VLAN 20,Layer 2 – Data Link,VLAN access port assignment,show vlan brief on SW1,"SW1(config-if)# switchport mode access; switchport access vlan 20 — on both Fa0/3 and Fa0/4"
+NET006,VLAN,High,VLAN 30 hosts can communicate locally but cannot reach R1 for inter-VLAN routing.,"SW1 has VLAN 30 hosts. SW1 uplink to R1 is Gi0/1. R1 has subinterface Fa0/0.30.",SW1,"SW1# show interfaces trunk
+Port      Mode  Encap  Status    Native vlan  VLANs allowed
+Gi0/1     auto  n/a    not-trunking  1          1",Trunk not configured on SW1 uplink – port is in auto mode and not trunking,Layer 2 – Data Link,802.1Q trunking,show interfaces trunk on SW1,"SW1(config-if)# switchport mode trunk; switchport trunk allowed vlan 10,20,30"
+NET007,VLAN,Medium,VLAN 10 and VLAN 20 hosts can reach each other through R1 but VLAN 30 hosts are isolated.,"SW1 trunk to R1. R1 has subinterfaces for VLANs 10 20 30. VLAN 30 not in trunk allowed list.",SW1,"SW1# show interfaces trunk
+Port  Mode  Encap  Status    VLANs allowed on trunk
+Gi0/1 on    802.1q trunking  1-29,31-4094",VLAN 30 excluded from trunk allowed VLAN list,Layer 2 – Data Link,VLAN trunk pruning,show interfaces trunk on SW1,"SW1(config-if)# switchport trunk allowed vlan add 30"
+NET008,VLAN,Medium,PC5 on SW2 VLAN 40 can ping PC6 on SW2 VLAN 40 but SW1 hosts on VLAN 40 cannot reach SW2 VLAN 40.,"SW1 and SW2 connected via Gi0/2. Inter-switch trunk should carry VLAN 40.",SW1-SW2 inter-switch link,"SW1# show vlan brief
+VLAN 40 active (Fa0/5, Fa0/6)
+
+SW1# show interfaces Gi0/2 trunk
+Gi0/2 is not trunking",Inter-switch link is not configured as trunk,Layer 2 – Data Link,Inter-switch trunking,show interfaces trunk on both switches,"SW1(config-if)# switchport mode trunk on Gi0/2; same on SW2 Gi0/2"
+NET009,DHCP,High,All PCs in VLAN 10 show 169.254.x.x addresses. They cannot reach any host.,"R1 is DHCP server for VLAN 10 pool 192.168.10.0/24. PC1-PC4 on VLAN 10.",R1,"R1# show ip dhcp pool
+Pool VLAN10:
+ Network:    192.168.10.0/24
+ Default Router: 192.168.10.1
+ DNS Server: 8.8.8.8
+ Lease time: 1 days
+
+R1# show ip dhcp binding
+(empty)",DHCP pool exists but no bindings – DHCP helper-address missing on router subinterface,Layer 7 – Application,DHCP relay (ip helper-address),show ip interface Fa0/0.10 to check helper-address,"R1(config-subif)# ip helper-address 192.168.10.1 (or the DHCP server IP)"
+NET010,DHCP,High,New PC added to VLAN 10 cannot get an IP address. All other 10 PCs on VLAN 10 have IPs.,"R1 DHCP pool for VLAN 10 has range 192.168.10.1–192.168.10.10 (10 addresses). 10 PCs already leased.",R1,"R1# show ip dhcp pool
+Pool VLAN10:
+ Utilization: 100%
+ Total addresses: 10
+ Leased addresses: 10
+
+R1# show ip dhcp binding
+(10 entries – all addresses used)",DHCP pool exhausted – subnet too small for number of hosts,Layer 7 – Application,DHCP pool sizing,show ip dhcp pool on R1,"Expand pool: change network to /25 or /24; or reduce lease time to reclaim addresses"
+NET011,DHCP,Medium,PC1 receives an IP from DHCP but it is in the 10.0.0.0/24 range instead of expected 192.168.10.0/24.,"Two DHCP pools on R1: VLAN10 (192.168.10.0/24) and MGMT (10.0.0.0/24). PC1 is on VLAN 10.",R1,"R1# show ip dhcp pool
+Pool VLAN10:
+ Network: 192.168.10.0/24
+ Default Router: 192.168.10.1
+
+Pool MGMT:
+ Network: 10.0.0.0/24
+ Default Router: 10.0.0.1
+
+R1# show ip dhcp binding
+192.168.10.10 ... (other PCs)
+10.0.0.50 ... Hardware Addr: (PC1 MAC)",PC1 assigned to wrong DHCP pool – VLAN tagging or helper-address misconfiguration,Layer 7 – Application,DHCP pool selection,show ip interface Fa0/0.10 to verify helper-address,"Verify PC1 VLAN assignment; verify ip helper-address on correct subinterface points to correct pool"
+NET012,DHCP,Low,PC1 gets a DHCP address but the DNS server field is blank (0.0.0.0). Name resolution fails.,"R1 is DHCP server. DHCP pool for VLAN 10 exists. DNS server not configured in pool.",R1,"R1# show ip dhcp pool
+Pool VLAN10:
+ Network: 192.168.10.0/24
+ Default Router: 192.168.10.1
+ DNS Server: 0.0.0.0",DNS server not configured in DHCP pool,Layer 7 – Application,DHCP DNS option,show ip dhcp pool on R1,"R1(config)# ip dhcp pool VLAN10; dns-server 8.8.8.8; renew client DHCP"
+NET013,DNS,High,PC1 can ping Server1 by IP (10.0.0.10) but cannot reach server1.lab by hostname.,"DNS server is at 10.0.0.53. PC1 DNS configured as 10.0.0.53. Server1 = 10.0.0.10.",PC1 and DNS server,"PC1> nslookup server1.lab
+Server: 10.0.0.53
+Address: 10.0.0.53
+
+*** server1.lab can't find server1.lab: Non-existent domain",DNS A record for server1.lab missing on DNS server,Layer 7 – Application,DNS A record,Check DNS server zone records for server1.lab,"Add A record: server1.lab → 10.0.0.10 in DNS server configuration"
+NET014,DNS,Medium,All hosts can ping by IP. DNS queries time out. No host can resolve any name.,"DNS server is at 10.0.0.53. PC1 DNS = 10.0.0.53. R1 connects PCs to server network.",PC1 and R1,"PC1> nslookup google.com
+;; connection timed out; no servers could be reached
+
+R1# show ip route
+(route to 10.0.0.0/24 present)
+
+R1# show access-lists
+Extended IP access list FILTER
+  10 deny udp any any eq 53 (23 matches)
+  20 permit ip any any",ACL blocking UDP port 53 (DNS) traffic,Layer 4 – Transport,ACL port filtering,show access-lists on R1,"Remove or modify ACL rule: no 10 deny udp any any eq 53; re-test nslookup"
+NET015,DNS,Low,PC1 resolves names but gets wrong IP. Ping to resolved IP fails with destination unreachable.,"DNS server at 10.0.0.53 is authoritative for lab.local. Server1 real IP is 10.0.0.10.",DNS server,"DNS Server zone file:
+server1.lab.local  A  10.0.0.99  (stale record)
+server1.lab.local  A  10.0.0.10",Stale/duplicate DNS A record returning wrong IP,Layer 7 – Application,DNS record management,nslookup server1.lab.local from PC1,"Remove stale DNS A record (10.0.0.99); keep only correct record 10.0.0.10"
+NET016,Routing,High,PC1 (192.168.10.10) cannot reach PC5 (192.168.50.10). Traceroute from PC1 stops at R1.,"R1 connects VLAN 10 (192.168.10.0/24). R2 connects network 192.168.50.0/24. R1 and R2 linked via 10.1.1.0/30.",R1,"R1# show ip route
+C  192.168.10.0/24 via Fa0/0.10
+C  10.1.1.0/30 via Se0/0
+(no route to 192.168.50.0/24)",Missing route to 192.168.50.0/24 on R1,Layer 3 – Network,Static routing,show ip route on R1,"R1(config)# ip route 192.168.50.0 255.255.255.0 10.1.1.2; verify ping"
+NET017,Routing,High,PC5 (192.168.50.10) cannot reach PC1 (192.168.10.10). PC1 can reach PC5 successfully.,"Asymmetric routing issue. R1 has route to 192.168.50.0/24. R2 has no return route to 192.168.10.0/24.",R2,"R2# show ip route
+C  192.168.50.0/24 via Fa0/0
+C  10.1.1.0/30 via Se0/0
+(no route to 192.168.10.0/24)",Missing return route on R2 — asymmetric routing failure,Layer 3 – Network,Asymmetric routing,"show ip route on R2, traceroute from PC5","R2(config)# ip route 192.168.10.0 255.255.255.0 10.1.1.1"
+NET018,Routing,Medium,All PCs lose internet access suddenly. LAN-to-LAN traffic still works.,"R1 has default route via ISP. ISP link is Se0/1. Default route was pointing to 203.0.113.1.",R1,"R1# show ip route
+C  192.168.10.0/24 via Fa0/0
+C  192.168.20.0/24 via Fa0/0.20
+(no default route present)",Default route was removed – possibly during maintenance,Layer 3 – Network,Default route,show ip route on R1,"R1(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.1"
+NET019,Routing,Medium,Routing between VLAN 10 and VLAN 20 fails. Both VLANs have correct IP configs and trunk is up.,"R1 Router-on-a-stick. Fa0/0.10 and Fa0/0.20 subinterfaces exist. Parent interface Fa0/0 is shutdown.",R1,"R1# show interfaces Fa0/0
+FastEthernet0/0 is administratively down, line protocol is down
+
+R1# show interfaces Fa0/0.10
+FastEthernet0/0.10 is down, line protocol is down",Parent physical interface Fa0/0 is administratively down – all subinterfaces fail,Layer 1 – Physical,Interface shutdown,show interfaces Fa0/0 on R1,"R1(config-if)# no shutdown on Fa0/0; verify subinterfaces come up"
+NET020,Routing,Low,RIP is configured between R1 and R2 but R1 does not learn R2's networks.,"R1 and R2 running RIPv2. R2 has network 192.168.50.0/24. R1 does not see it in routing table.",R1 and R2,"R1# show ip route
+(no RIP routes)
+
+R2# show ip protocols
+Routing Protocol is rip
+ Version 2
+ Network: 10.1.1.0
+ (192.168.50.0 not in network statements)",192.168.50.0/24 missing from RIP network statement on R2,Layer 3 – Network,RIP network advertisement,show ip protocols on R2,"R2(config-router)# network 192.168.50.0; verify R1 learns route"
+NET021,ACL,High,All HTTP traffic from VLAN 10 to Server1 is blocked. ICMP and other traffic works.,"ACL applied on R1 Fa0/0.10 outbound. Server1 HTTP on port 80.",R1,"R1# show ip access-lists
+Extended IP access list WEB_BLOCK
+  10 deny tcp 192.168.10.0 0.0.0.255 any eq 80 (112 matches)
+  20 permit ip any any
+
+R1# show ip interface Fa0/0.10
+  Outbound access list is WEB_BLOCK",ACL denying TCP port 80 from VLAN 10 applied outbound on R1 subinterface,Layer 4 – Transport,ACL TCP port filtering,show ip access-lists on R1,"Remove or modify rule: R1(config)# ip access-list extended WEB_BLOCK; no 10"
+NET022,ACL,High,Telnet from management PC (10.0.0.100) to R1 fails. SSH works from same PC.,"Management ACL on R1 VTY lines. ACL should permit management subnet.",R1,"R1# show running-config | section line vty
+line vty 0 4
+ access-class MGMT_ACL in
+ login local
+
+R1# show ip access-lists MGMT_ACL
+Standard IP access list MGMT_ACL
+  10 permit 10.0.0.0 0.0.0.255
+  (no telnet specific deny — but vty transport restricts telnet)
+
+R1# show running-config | section vty
+ transport input ssh",VTY lines configured for SSH only – Telnet transport disabled,Layer 4 – Transport,VTY access control,show running-config | section line vty,"R1(config)# line vty 0 4; transport input ssh telnet (if Telnet is required)"
+NET023,ACL,Medium,ICMP (ping) from Server1 to VLAN 20 hosts fails but HTTP from Server1 to VLAN 20 works.,"ACL on R1 Fa0/1 applied inbound filtering traffic from server network.",R1,"R1# show ip access-lists
+Extended IP access list SERVER_IN
+  10 deny icmp any 192.168.20.0 0.0.0.255 (55 matches)
+  20 permit ip any any
+
+R1# show ip interface Fa0/1
+  Inbound access list is SERVER_IN",ACL blocking ICMP inbound from server interface toward VLAN 20,Layer 3 – Network,ICMP ACL filtering,show ip access-lists on R1,"R1(config)# ip access-list extended SERVER_IN; no 10 (or modify to permit icmp)"
+NET024,ACL,Low,New PC (192.168.10.25) added to VLAN 10 cannot reach server. All other VLAN 10 hosts work.,"ACL permits only specific hosts in VLAN 10. New host IP not in permit list.",R1,"R1# show ip access-lists
+Extended IP access list VLAN10_PERMIT
+  10 permit ip host 192.168.10.10 any
+  20 permit ip host 192.168.10.11 any
+  30 permit ip host 192.168.10.12 any
+  40 deny ip any any (8 matches on new host traffic)",New host IP not listed in explicit permit ACL – caught by implicit deny,Layer 3 – Network,Explicit ACL permit lists,show ip access-lists on R1,"Add: R1(config)# ip access-list extended VLAN10_PERMIT; permit ip host 192.168.10.25 any"
+NET025,NAT,High,All internal hosts (192.168.10.0/24) lose internet access. NAT was working yesterday.,"R1 performs PAT (NAT overload) using interface Se0/1 as outside. ISP link up.",R1,"R1# show ip nat statistics
+Total active translations: 0
+Outside interfaces: Serial0/1
+Inside interfaces: FastEthernet0/0
+Hits: 0  Misses: 47
+
+R1# show ip access-lists NAT_ACL
+Standard IP access list NAT_ACL
+  (empty — no entries)",NAT ACL is empty – no traffic matches NAT permit condition,Layer 3 – Network,NAT ACL configuration,show ip nat statistics and show ip access-lists NAT_ACL,"R1(config)# ip access-list standard NAT_ACL; permit 192.168.10.0 0.0.0.255"
+NET026,NAT,High,Internal hosts can reach internet but external server reports connections from unexpected IP.,"R1 NAT pool should translate to 203.0.113.10-203.0.113.20. Pool range misconfigured.",R1,"R1# show ip nat translations
+Pro Inside global      Inside local
+tcp 203.0.113.50:1024  192.168.10.10:3456
+
+R1# show running-config | include ip nat pool
+ip nat pool PUBLIC_POOL 203.0.113.50 203.0.113.50 netmask 255.255.255.0",NAT pool uses wrong IP range (203.0.113.50 instead of .10–.20),Layer 3 – Network,NAT pool configuration,show ip nat translations on R1,"R1(config)# ip nat pool PUBLIC_POOL 203.0.113.10 203.0.113.20 netmask 255.255.255.0"
+NET027,NAT,Medium,Static NAT for Server1 (inside: 10.0.0.10 outside: 203.0.113.100) not working. External clients cannot reach server.,"R1 has static NAT entry. Se0/1 is outside, Fa0/1 is inside.",R1,"R1# show ip nat translations
+(empty)
+
+R1# show running-config | include ip nat
+ip nat inside source static 10.0.0.10 203.0.113.100
+ip nat inside source list NAT_ACL interface Se0/1 overload
+
+R1# show ip interface Fa0/1
+  NAT: outside",NAT inside/outside interfaces swapped – Fa0/1 (server side) marked as outside instead of inside,Layer 3 – Network,Static NAT interface assignment,show ip interface on all NAT interfaces,"R1(config-if)# Fa0/1: ip nat inside; Se0/1: ip nat outside"
+NET028,Wireless,High,Laptop1 cannot associate to AP1. Signal is visible but connection fails with wrong password error.,"AP1 SSID: CorpNet, Security: WPA2-PSK. Laptop1 configured with PSK CorpNet2024.",AP1 and Laptop1,"AP1 config:
+ssid CorpNet
+ authentication open
+ wpa-psk ascii CorpWifi2024
+
+Laptop1 wireless config:
+SSID: CorpNet
+PSK: CorpNet2024",WPA2 pre-shared key mismatch between AP and client,Layer 2 – Data Link,Wireless PSK authentication,Check AP1 running-config for WPA PSK value,"Correct PSK on Laptop1 to CorpWifi2024 (or update AP PSK to match intended value)"
+NET029,Wireless,Medium,Laptop1 associates to AP1 and receives an IP but cannot reach any wired host. Wired hosts can reach each other.,"AP1 is on SW1. AP1 port on SW1 is in VLAN 1 (default). Wireless clients should be in VLAN 30.",SW1 and AP1,"SW1# show vlan brief
+VLAN  Name     Status  Ports
+1     default  active  Fa0/1, Fa0/8 (AP1 port)
+30    WIRELESS active  (no ports listed)
+
+SW1# show interfaces Fa0/8
+switchport access vlan 1",AP1 switch port in VLAN 1 instead of VLAN 30 – wireless clients on wrong VLAN,Layer 2 – Data Link,Wireless VLAN assignment,show vlan brief on SW1,"SW1(config-if)# interface Fa0/8; switchport access vlan 30"
+NET030,Wireless,Low,Two Laptops associated to AP1 cannot communicate with each other. Both can reach wired hosts.,"AP1 has client isolation enabled. Both laptops in same SSID and VLAN 30.",AP1,"AP1# show running-config | section dot11
+dot11 ssid CorpNet
+ vlan 30
+ guest-mode
+ client-isolation enable",Wireless client isolation enabled – prevents wireless-to-wireless communication,Layer 2 – Data Link,Wireless client isolation,Check AP1 config for client isolation setting,"AP1(config-if-ssid)# no client-isolation; verify laptop-to-laptop ping"
