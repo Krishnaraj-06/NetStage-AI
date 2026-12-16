@@ -212,7 +212,23 @@ python python_checker/test_cases.py
 
 ---
 
-## 10. Limitations & Future Improvements
+## 10. Demo & Worked Examples
+
+- Walkthrough script: [demo/demo_script.md](demo/demo_script.md)
+- Worked prompt/response examples: [ai/examples/example_01_gateway_mismatch.md](ai/examples/example_01_gateway_mismatch.md), [ai/examples/example_02_acl_blocking.md](ai/examples/example_02_acl_blocking.md), [ai/examples/example_03_insufficient_evidence.md](ai/examples/example_03_insufficient_evidence.md)
+- Sample checker output: [python_checker/sample_output.txt](python_checker/sample_output.txt)
+
+---
+
+## 11. Engineering Decisions
+
+- **LLM + Deterministic Separation**: `python_checker/checker.py` uses only Python's standard `ipaddress` library so IP/subnet/gateway/route verification works offline and deterministically without LLM latency or hallucination risk.
+- **Evidence-Bound Output & Confidence Tiers**: `ai/diagnose_prompt.md` constrains diagnoses to `Confirmed` (`>= 0.80`), `Likely` (`0.55–0.79`), or `Insufficient` (`< 0.55`), and `parse_ai_response()` clamps bounds rather than trusting raw model output.
+- **Auditable HITL Log**: Every reviewed case in `responsible_ai/review_log.csv` captures both AI output and correction rationale (`Accepted`, `Edited`, `Rejected`).
+
+---
+
+## 12. Limitations & Future Improvements
 
 ### Current Limitations
 - **Manual Show-Command Ingestion**: Command outputs from Packet Tracer or devices are pasted/loaded via CSV or text files rather than polled live over SSH/NETCONF.
