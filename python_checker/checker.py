@@ -299,9 +299,14 @@ def check_interface_status(interface_list: list[dict]) -> list[CheckResult]:
                 f"  Status:    {status} / {protocol}\n"
                 f"  Next step: Check encapsulation, keepalives, or remote end config."
             ))
-        else:
+        elif status == "up" and protocol == "up":
             results.append(_pass(
                 f"{device} {name}: up / up — OK."
+            ))
+        else:
+            results.append(_warn(
+                f"Unrecognized interface state for {device} {name}: "
+                f"'{status or 'empty'}' / '{protocol or 'empty'}'."
             ))
 
     return results

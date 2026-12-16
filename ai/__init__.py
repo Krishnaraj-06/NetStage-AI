@@ -1,0 +1,1 @@
+"""AI diagnosis CLI package."""

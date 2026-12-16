@@ -131,7 +131,6 @@ st.set_page_config(
 # Sidebar
 # ---------------------------------------------------------------------------
 
-st.sidebar.image("https://img.icons8.com/fluency/96/network.png", width=64)
 st.sidebar.title("NetSage AI")
 st.sidebar.caption("AI-Assisted Network Troubleshooting Helper")
 st.sidebar.markdown("---")
@@ -167,7 +166,7 @@ if page == "📊 Overview":
     col1.metric("Total Cases", len(cases))
     col2.metric("Categories", cases["category"].nunique())
     col3.metric("Cases Reviewed", len(reviews))
-    agree_rate = int(reviews["ai_was_correct"].mean() * 100)
+    agree_rate = int(reviews["ai_was_correct"].mean() * 100) if len(reviews) > 0 else 0
     col4.metric("AI Accuracy", f"{agree_rate}%", help="Cases where AI diagnosis matched the ground truth")
     col5.metric("AI Outputs Saved", len(outputs))
 
@@ -329,8 +328,8 @@ elif page == "🤖 AI Performance":
     edited   = int((reviews["human_decision"] == "Edited").sum())
     rejected = int((reviews["human_decision"] == "Rejected").sum())
     correct  = int(reviews["ai_was_correct"].sum())
-    agree_pct = round(correct / total_reviewed * 100, 1)
-    avg_conf  = round(reviews["ai_confidence"].mean(), 2)
+    agree_pct = round(correct / total_reviewed * 100, 1) if total_reviewed > 0 else 0.0
+    avg_conf  = round(float(reviews["ai_confidence"].mean()), 2) if total_reviewed > 0 and not reviews["ai_confidence"].dropna().empty else 0.0
 
     # KPI row
     c1, c2, c3, c4, c5 = st.columns(5)
