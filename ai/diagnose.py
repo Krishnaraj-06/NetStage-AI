@@ -291,22 +291,25 @@ def call_openai(system_prompt: str, user_message: str, model: str = "gpt-4o") ->
             "Set it with:  set OPENAI_API_KEY=sk-..."
         )
 
-    client = OpenAI(api_key=api_key)
+    client = OpenAI(api_key=api_key, timeout=30.0)
 
     print(f"\n[AI] Calling OpenAI ({model})...")
 
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user",   "content": user_message},
-        ],
-        temperature=0.2,      # Low temperature → more deterministic diagnosis
-        max_tokens=1024,
-        response_format={"type": "json_object"},  # Enforce JSON output
-    )
+    try:
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user",   "content": user_message},
+            ],
+            temperature=0.2,      # Low temperature → more deterministic diagnosis
+            max_tokens=1024,
+            response_format={"type": "json_object"},  # Enforce JSON output
+        )
+    except Exception as exc:
+        sys.exit(f"ERROR: OpenAI API request failed: {exc}")
 
-    return response.choices[0].message.content
+    return response.choices[0].message.content or ""
 
 
 # ---------------------------------------------------------------------------
@@ -331,16 +334,19 @@ def call_ollama(system_prompt: str, user_message: str, model: str = "llama3") ->
 
     print(f"\n[AI] Calling local Ollama ({model})...")
 
-    response = ollama.chat(
-        model=model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user",   "content": user_message},
-        ],
-        options={"temperature": 0.2},
-    )
+    try:
+        response = ollama.chat(
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user",   "content": user_message},
+            ],
+            options={"temperature": 0.2},
+        )
+    except Exception as exc:
+        sys.exit(f"ERROR: Ollama request failed: {exc}")
 
-    return response["message"]["content"]
+    return response.get("message", {}).get("content", "")
 
 
 # ---------------------------------------------------------------------------
@@ -376,6 +382,17 @@ def parse_ai_response(raw: str) -> dict:
         print(f"\n[WARN] AI response is not valid JSON: {e}")
         print("[WARN] Saving raw response as-is for manual review.")
         return {"raw_response": raw, "parse_error": str(e)}
+
+    if not isinstance(data, dict):
+        return {"raw_response": raw, "parse_error": "Expected a JSON object"}
+
+    # Validate confidence bounds if provided
+    if "confidence" in data:
+        try:
+            conf_val = float(data["confidence"])
+            data["confidence"] = max(0.0, min(1.0, conf_val))
+        except (TypeError, ValueError):
+            print("[WARN] AI response 'confidence' is not numeric.")
 
     # Warn about missing required keys — don't crash, just note them
     missing = REQUIRED_KEYS - set(data.keys())
